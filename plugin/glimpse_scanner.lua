@@ -331,11 +331,16 @@ function M.get_image_dimensions(data)
 end
 
 -- An image the reader supplied from outside the book, as a scan record.
--- `name` is the file name relative to the book's own folder (not an absolute
--- path: the association has to survive the book being moved, or copied to
--- another device where the mount point differs). The record answers the same
--- fields a scanned image does, so everything downstream — the filter-safety
--- numbers, the Gallery cell aspect, the caption — treats the two alike.
+-- Record paths for reader-supplied images are namespaced so they can never
+-- collide with an archive path: "glimpse-ext:<name>". Exported because the
+-- caller keys its per-image settings by the same string.
+M.EXT_PREFIX = "glimpse-ext:"
+
+-- An image the reader supplied from outside the book, as a scan record.
+-- `name` is the file's base name, the one Glimpse keeps its copy under inside
+-- the book's sidecar folder. The record answers the same fields a scanned
+-- image does, so everything downstream — the filter-safety numbers, the
+-- Gallery cell aspect, the caption — treats the two alike.
 --
 -- `data` is the file's bytes, used only to sniff dimensions and format; the
 -- viewer reads the pixels again itself, so nothing is retained here. A reader
@@ -346,12 +351,14 @@ function M.external_meta(name, data)
     local w, h, fmt = M.get_image_dimensions(data)
     if not fmt then return nil end
     -- a bare file name is the caption, minus the extension, with the
-    -- underscores and hyphens publishers and file managers leave behind
-    local caption = name:gsub("^.*[/\\]", ""):gsub("%.[^.]*$", "")
+    -- underscores publishers and file managers leave behind (a hyphen is
+    -- usually meant, so it stays)
+    local caption = name:match("[^/\\]+$") or name
+    caption = caption:gsub("%.[^.]*$", "")
     caption = collapse_ws((caption:gsub("[_%s]+", " "))):gsub("^%s+", ""):gsub("%s+$", "")
     return {
         is_external = true,
-        path = "glimpse-ext:" .. name,
+        path = M.EXT_PREFIX .. name,
         file = name,
         caption = caption ~= "" and caption or nil,
         width = w,

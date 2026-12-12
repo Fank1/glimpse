@@ -6569,11 +6569,26 @@ end
 local EXT_DIR = "/glimpse"     -- inside the book's own sidecar folder
 
 -- The folder holding this book's added images, created on demand.
+-- The folder holding this book's added images. Reading it must not create it:
+-- an empty `glimpse/` left inside the book's sidecar would stop KOReader from
+-- removing that sidecar (`DocSettings.removeSidecarDir` removes it iff empty),
+-- leaving a directory behind for every book the viewer was ever opened on.
+-- The folder is made at add time instead, with util.makePath (mkdir -p: the
+-- sidecar itself may not exist yet, and the reader can be storing metadata in
+-- a hash or dir location).
 function Glimpse:_extDir()
     local doc = self.ui and self.ui.document
     if not (doc and doc.file) then return nil end
-    local dir = DocSettings:getSidecarDir(doc.file) .. EXT_DIR
-    lfs.mkdir(dir)
+    return DocSettings:getSidecarDir(doc.file) .. EXT_DIR
+end
+
+local function _makeExtDir(dir)
+    if not dir then return nil end
+    local ok, err = require("util").makePath(dir)
+    if not ok then
+        logger.warn("Glimpse: could not create the external image folder", err)
+        return nil
+    end
     return dir
 end
 
@@ -6610,18 +6625,23 @@ end
 -- name replaces that image (re-export the map, add it again, done). Returns
 -- the record, or nil when the bytes are not an image we can show.
 function Glimpse:_addExternal(src)
-    local dir = self:_extDir()
+    local dir = _makeExtDir(self:_extDir())
     if not dir or not src then return nil end
     local f = io.open(src, "rb")
     if not f then return nil end
     local data = f:read("*a")
     f:close()
-    local name = src:gsub("^.*/", "")
+    local name = src:match("[^/]+$")
+    if not name then return nil end
     local rec = scanner.external_meta(name, data)
     if not rec then return nil end
     if require("ffi/util").copyFile(src, dir .. "/" .. name) ~= nil then
         return nil
     end
+    -- The copy may hold different pixels under a name already decoded and
+    -- cached (a map re-exported at a higher resolution replaces the old file),
+    -- and the viewer would keep serving the old bitmap.
+    self:_bbCacheDrop(rec.path)
     -- Adding an image is the reader asking to see it. An earlier Ignore on
     -- the same name would otherwise swallow it on reopen, which reads as "my
     -- image did not come back". Same pair of settings the Gallery's Add back
@@ -6639,7 +6659,27 @@ end
 
 function Glimpse:_removeExternal(name)
     local dir = self:_extDir()
-    if dir then pcall(os.remove, dir .. "/" .. name) end
+    if not dir then return end
+    pcall(os.remove, dir .. "/" .. name)
+    -- a decoded bitmap keyed by this path would otherwise keep showing the
+    -- image that was just removed, until 3 other images evicted it
+    self:_bbCacheDrop(scanner.EXT_PREFIX .. name)
+end
+
+-- Drop the decoded bitmaps for one image path, every night/invert variant.
+-- Keys are built as `path|night|checked` where the bitmaps are handed out, so
+-- the path and its separator are enough to find them all.
+function Glimpse:_bbCacheDrop(path)
+    local c = self._bb_cache
+    if not (c and path) then return end
+    local prefix = path .. "|"
+    for k, e in pairs(c.map) do
+        if k:sub(1, #prefix) == prefix then
+            if e.bb then e.bb:free() end
+            c.map[k] = nil
+            c.n = c.n - 1
+        end
+    end
 end
 
 -- The file browser, seeded at the book's own folder so the image dropped next
@@ -8815,8 +8855,9 @@ function Glimpse:_menuItems()
         },
         {
             text = _("External Images"),
-            help_text = _("Show images that are not part of the book – a map you redrew or upscaled, for instance. Copy the image into the same folder as the book, then tick it here. It joins this book's Gallery and the book file is never modified. Like your bookmarks, these are always shown, whatever the spoiler mode says."),            -- built on open, not at registration: the list has to reflect files
-            -- copied since, and the tick state has to be the current one
+            help_text = _("Show images that are not part of the book, such as a map you redrew or upscaled. Pick one from anywhere on the device: Glimpse keeps its own copy beside the book's notes and leaves your file where it is. The book itself is never modified. Like your bookmarks, these images are always shown, whatever the spoiler mode says."),
+            -- built on open, not at registration: the list has to reflect
+            -- images added since, and the removal rows have to be current
             sub_item_table_func = function()
                 return self:_externalMenuItems()
             end,
