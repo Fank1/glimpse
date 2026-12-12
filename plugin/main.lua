@@ -2310,6 +2310,7 @@ local GlimpseViewer = ImageViewer:extend{
     on_image_shown = nil,  -- function(meta, index)
     on_hide = nil,         -- function(meta)
     on_show_in_book = nil, -- function(meta): jump the reader to the image
+    on_add_image = nil,    -- function(): pick an image and reopen the viewer
     on_rotate = nil,       -- function(rotation): re-layout + reopen
     on_show_menu = nil,    -- function(): open KOReader's top menu (only)
     scope = nil,           -- effective scope: "read_so_far" | "whole_book"
@@ -5009,16 +5010,13 @@ function GlimpseViewer:_showMoreMenu()
     -- of the book's collection, like the Gallery itself, so it is always here
     -- and needs no settings row. It opens the file browser with the map on
     -- screen in mind, which is when you notice the book's own one is poor.
+    -- `self` here is the viewer, so the plugin is reached through the same
+    -- `on_add_image` callback the other collection actions use.
     table.insert(items, 1, {
         text = _("Add image…"),
         icon = _PLUGIN_DIR .. "/assets/zoom-plus.svg",
         callback = function()
-            -- remember whether we were in the viewer: the picker is a
-            -- full-screen widget, so it replaces the drawer either way
-            self:_showImagePicker(function()
-                if self._viewer then self._viewer:onClose() end
-                self:showViewer()
-            end)
+            if self.on_add_image then self.on_add_image() end
         end,
         separator = true,
     })
@@ -6624,6 +6622,18 @@ function Glimpse:_addExternal(src)
     if require("ffi/util").copyFile(src, dir .. "/" .. name) ~= nil then
         return nil
     end
+    -- Adding an image is the reader asking to see it. An earlier Ignore on
+    -- the same name would otherwise swallow it on reopen, which reads as "my
+    -- image did not come back". Same pair of settings the Gallery's Add back
+    -- writes, so both menus behave alike.
+    local h = self:_hiddenPaths()
+    if h[rec.path] then
+        h[rec.path] = nil
+        local fr = self:_forcedPaths(); fr[rec.path] = true
+        self.ui.doc_settings:saveSetting("glimpse_forced", fr)
+        self.ui.doc_settings:saveSetting("glimpse_hidden", next(h) and h or nil)
+        self.ui.doc_settings:flush()
+    end
     return rec
 end
 
@@ -6640,9 +6650,10 @@ function Glimpse:_showImagePicker(afterwards)
     if not (doc and doc.file) then return end
     local PathChooser = require("ui/widget/pathchooser")
     local DocumentRegistry = require("document/documentregistry")
-    UIManager:show(PathChooser:new{
+    local chooser = PathChooser:new{
         path = doc.file:match("^(.*)/[^/]*$"),
         select_directory = false,
+        title = _("Tap an image to choose it"),
         file_filter = function(filename)
             return DocumentRegistry:isImageFile(filename)
         end,
@@ -6659,7 +6670,19 @@ function Glimpse:_showImagePicker(afterwards)
                 })
             end
         end,
-    })
+    }
+    -- The stock browser only chooses a file on a LONG-PRESS: a plain tap on a
+    -- file greys the row and does nothing, which reads as a dead entry. Here a
+    -- tap chooses it, behind the same "Choose this file?" confirmation, and
+    -- the long-press still works. Folders keep the stock behaviour.
+    local stock_select = chooser.onMenuSelect
+    chooser.onMenuSelect = function(this, item)
+        if lfs.attributes(item.path, "mode") == "file" then
+            return this:onMenuHold(item)
+        end
+        return stock_select(this, item)
+    end
+    UIManager:show(chooser)
 end
 
 -- The External Images submenu: add one, and remove any already added. Adding
@@ -6673,14 +6696,18 @@ function Glimpse:_externalMenuItems()
     local items = { {
         text = _("Add image…"),
         help_text = _("Pick an image from anywhere in the device. Glimpse keeps its own copy beside the book's notes, the way KOReader stores a custom cover: your file stays where it is, and the book is never modified."),
-        keep_menu_open = true,
+        -- no keep_menu_open: the list is built when this submenu opens, so
+        -- leaving it on screen after adding would show it without the image
+        -- that was just added
         callback = function() self:_showImagePicker() end,
         separator = true,
     } }
-    for _, im in ipairs(self:_externalMetas()) do
+    -- NOTE: the loop variable must not be named `_`: that would shadow
+    -- gettext() for the whole body, and every _() call below it would try to
+    -- call a number.
+    for i, im in ipairs(self:_externalMetas()) do
         items[#items + 1] = {
             text = im.caption or im.file,
-            keep_menu_open = true,
             callback = function()
                 UIManager:show(ConfirmBox:new{
                     text = T(_("Remove “%1” from this book's images?"),
@@ -7659,6 +7686,14 @@ function Glimpse:showViewer(whole_book_once)
         end,
         set_pref = function(meta, key, value)
             self:_setImgPref(meta.path, key, value)
+        end,
+        on_add_image = function()
+            -- the picker is a full-screen widget, so the drawer has to close
+            -- first; adding then reopens the viewer on the new collection
+            self:_showImagePicker(function()
+                if self._viewer then self._viewer:onClose() end
+                self:showViewer(whole_book_once)
+            end)
         end,
         on_show_in_book = function(meta)
             if not self.ui.rolling then return end
