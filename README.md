@@ -67,7 +67,7 @@ After that, update from inside KOReader: Tools → Glimpse → Updates → *Chec
 
 A map in the book too small or too rough to read? Add a better copy of it — an upscale, a redraw — with **⋯ → Add image…** while it is on screen, or under Tools → Glimpse → *External Images*. KOReader's own file browser opens at the book's folder, so an image you copied beside the book is right there; browse anywhere else, or use the home button, if it lives further away. It joins that book's Gallery, with the same zoom, captions and night mode as the book's own images.
 
-Glimpse keeps its own copy beside the book's notes, the same way KOReader stores a custom cover. Your file stays where it is, and the book is never modified. Because the copy travels with the book's sidecar, the image follows the book when you move it, and removing it from *External Images* leaves nothing behind. Adding the same file name again replaces it, which is what re-exporting a map looks like.
+Glimpse keeps its own copy beside the book's notes, the same way KOReader stores a custom cover. Your file stays where it is, and the book is never modified. Because the copy travels with the book's sidecar, the image follows the book when you move it, and removing it from *External Images* leaves nothing behind. Adding the same file name again replaces it, which is what re-exporting a map looks like — and if you had ignored that image, adding it back brings it out of Ignored too.
 
 To swap out the book's own version, long-press it in the Gallery and *Ignore* it. *Add back to Gallery* undoes that at any time.
 
