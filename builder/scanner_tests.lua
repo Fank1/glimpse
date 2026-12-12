@@ -696,6 +696,54 @@ do
     check(scanner.scan_mobi(nil) == nil, "mobi scan with no reader -> nil")
 end
 
+-- ── external images (records the reader supplies) ──────────────────────────
+-- The bytes are the caller's; external_meta only sniffs them into the shape the
+-- Gallery and the viewer expect. A record carries numeric files_count and
+-- spine_index because M.filter compares those against numbers, and a nil there
+-- raises in Lua.
+
+do
+    -- PNG stores its dimensions big-endian; the fixture helpers below are LE
+    local function be32b(n)
+        return string.char(math.floor(n / 16777216) % 256, math.floor(n / 65536) % 256,
+                           math.floor(n / 256) % 256, n % 256)
+    end
+    local png = "\137PNG\13\10\26\10" .. "\0\0\0\13IHDR" .. be32b(1600) .. be32b(1200)
+    local rec = scanner.external_meta("wall-map_upscaled.PNG", png)
+    check(rec ~= nil, "external_meta returns a record")
+    eq(rec.width, 1600, "external width sniffed")
+    eq(rec.height, 1200, "external height sniffed")
+    eq(rec.format, "png", "external format sniffed")
+    check(rec.is_external == true, "external record is flagged")
+    eq(rec.path, "glimpse-ext:wall-map_upscaled.PNG", "external path carries the relative name")
+    eq(rec.file, "wall-map_upscaled.PNG", "external file keeps the relative name")
+    -- underscores are the file-manager noise; a hyphen is usually meant
+    eq(rec.caption, "wall-map upscaled", "external caption drops extension and underscores")
+    eq(rec.spine_index, 0, "external sorts before the book's own images")
+    eq(rec.files_count, 1, "external files_count is numeric")
+    eq(rec.total_count, 1, "external total_count is numeric")
+end
+
+do
+    -- a name in a subfolder stays relative: the association must survive the
+    -- book being moved, so no absolute path may leak into the record
+    local gif = "GIF89a" .. le16b(320) .. le16b(200) .. string.rep("\0", 8)
+    local rec = scanner.external_meta("maps/region.gif", gif)
+    eq(rec.file, "maps/region.gif", "external keeps the subfolder in its name")
+    eq(rec.caption, "region", "external caption uses the base name only")
+end
+
+do
+    -- bytes we cannot identify are refused here, at add time, rather than
+    -- becoming a checkerboard in the viewer later
+    check(scanner.external_meta("notes.jpg", "not an image") == nil,
+          "external_meta refuses unrecognised bytes")
+    check(scanner.external_meta("x.png", nil) == nil, "external_meta refuses nil bytes")
+    check(scanner.external_meta("", "GIF89a" .. le16b(1) .. le16b(1)) == nil,
+          "external_meta refuses an empty name")
+    check(scanner.external_meta(nil, "GIF89a") == nil, "external_meta refuses nil name")
+end
+
 -- ── summary ─────────────────────────────────────────────────────────────────
 
 print(string.format("scanner_tests: %d passed, %d failed", n_pass, n_fail))

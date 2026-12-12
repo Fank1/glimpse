@@ -63,6 +63,16 @@ After that, update from inside KOReader: Tools → Glimpse → Updates → *Chec
 
 **Make the ⋯ menu yours** under Tools → Glimpse → *Quick Actions*: hide rows you don't use, add nav buttons or captions. *Gallery* stays pinned at the bottom.
 
+### Your own images
+
+A map in the book too small or too rough to read? Add a better copy of it — an upscale, a redraw — with **⋯ → Add image…** while it is on screen, or under Tools → Glimpse → *External Images*. KOReader's own file browser opens at the book's folder, so an image you copied beside the book is right there; browse anywhere else, or use the home button, if it lives further away. It joins that book's Gallery, with the same zoom, captions and night mode as the book's own images.
+
+Glimpse keeps its own copy beside the book's notes, the same way KOReader stores a custom cover. Your file stays where it is, and the book is never modified. Adding the same file name again replaces the copy, which is what re-exporting a map looks like, and brings the image back out of Ignored if you had hidden it.
+
+Because the copy lives with the book's sidecar, it goes wherever the sidecar goes: copy a book and its `.sdr` folder to another device and the image travels with it. Moving or renaming a book from inside KOReader does not carry it, though — KOReader's own book-move keeps the metadata file and a custom cover, not extra folders — so re-add the image if you reorganise. *External Images* removes the copy.
+
+To swap out the book's own version, long-press it in the Gallery and *Ignore* it. *Add back to Gallery* undoes that at any time.
+
 ### Settings (Tools → Glimpse)
 
 | Setting | What it does |
@@ -87,6 +97,7 @@ After that, update from inside KOReader: Tools → Glimpse → Updates → *Chec
 | **Disable shadows** | Remove the drawer's shadow if it leaves e-ink ghosting. |
 | **Fast image switching** | Flashless refresh between images; turn off if images ghost through. |
 | **Rescan this book** | Drop the cached scan if the file changed or images look stale. |
+| **External Images** | Add an image that is not part of the book, and remove the ones you added. Always shown, whatever the spoiler mode says. |
 | **Check for updates** | Fetch and install the latest release, with a restart. |
 | **Include pre-release versions** | Also offer test builds. |
 
@@ -116,6 +127,7 @@ Glimpse is translated on [Crowdin](https://crowdin.com/project/glimpse-plugin), 
 
 - **EPUB, FB2 and MOBI** (and other HTML-based formats crengine renders) are supported. PDF, DjVu, comics and manga get a polite "not supported" message.
 - Spoiler scope tracks the **chapter you're currently in**, not the furthest you've ever read. A MOBI holds the whole book as one HTML document, so Glimpse cannot place an image in a chapter. On a MOBI the mode is locked to "All images" and the switcher is greyed out. Your setting is kept for EPUB and FB2 books.
+- Images you add yourself (*External Images*) are always shown, whatever the spoiler mode says, exactly like your bookmarks: adding one is a deliberate act. Glimpse never modifies the book file.
 
 ## Development
 

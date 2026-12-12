@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Your own images**
+- A map in the book too small or too rough to read? Add a better copy of it — an upscale, a redraw — with ⋯ → Add image… while it is on screen, or under Tools → Glimpse → External Images. KOReader's file browser opens at the book's folder, and you can browse anywhere from there. It joins the Gallery for that book, with the same zoom, captions and night mode as the book's own images.
+- Glimpse keeps its own copy beside the book's notes, the same way KOReader stores a custom cover. Your file stays where it is and the book is never modified. Adding the same file name again replaces that copy, and brings it back out of Ignored if you had hidden it. The copy travels with the sidecar folder, so it follows the book when you copy both to another device; moving a book from inside KOReader does not carry it.
+- To swap out the book's own version, long-press it in the Gallery and Ignore it. Add it back any time.
+- Works on EPUB, FB2 and MOBI. Like your bookmarks, your own images are always shown, regardless of the spoiler mode.
+
 ## 1.6.0
 
 **New formats**
